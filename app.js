@@ -144,7 +144,16 @@ const APPS0 = [
 ];
 const TIPOS = { remedio: ['Remédio', 'remedio'], exame: ['Exame', 'exame'], consulta: ['Consulta', 'consulta'], outro: ['Outro', 'calendario'] };
 const REC = { nao: 'Não repete', dia: 'Todo dia', semana: 'Toda semana', mes: 'Todo mês' };
-const PLACE = { remedio: 'Ex.: Remédio da pressão', exame: 'Ex.: Exame de sangue', consulta: 'Ex.: Consulta com cardiologista', outro: 'Ex.: Vacina da gripe' };
+const PLACE = { remedio: 'Ex.: Remédio da pressão', exame: 'Ex.: Exame de sangue', consulta: 'Ex.: Cardiologista', outro: 'Ex.: Vacina da gripe' };
+// Pergunta do campo de nome conforme o tipo (o "nome" sozinho era ambíguo).
+const PERG_NOME = { consulta: 'Qual consulta?', exame: 'Qual exame?', remedio: 'Qual remédio?', outro: 'Como quer chamar?' };
+// Sugestões de toque para o nome: mesmo padrão dos chips do alarme (evita digitar).
+const SUG_NOME = {
+  consulta: ['Cardiologista', 'Clínico geral', 'Oftalmologista', 'Dentista'],
+  exame: ['Exame de sangue', 'Exame de urina', 'Raio-X', 'Ultrassom'],
+  remedio: ['Remédio da pressão', 'Remédio do colesterol', 'Vitamina D'],
+  outro: [],
+};
 
 let S;
 function novoEstado() {
@@ -371,8 +380,11 @@ function miniInicio(pref, { teste = false, k = 1 } = {}) {
     <div class="grade">${idsPrevia(pref).map(id => tileMini(appById(id), teste)).join('')}</div>
     ${pref.trava ? `<div class="selo-trava">${icon('cadeado')}<span>Blocos travados</span></div>` : ''}</div>`;
 }
+// Visor dividido: as horas ficam sobre os botões de Hora e os minutos sobre os de Minutos.
 function relogioPasso(min, act) {
-  return `<div class="hora-passo"><output class="hora-visor ${min == null ? 'vazio' : ''}">${hm(min)}</output>
+  const [h, m] = min == null ? ['--', '--'] : hm(min).split(':');
+  const lido = min == null ? 'Horário ainda não escolhido' : `${h} horas e ${m} minutos`;
+  return `<div class="hora-passo"><output class="hora-visor ${min == null ? 'vazio' : ''}" aria-label="${lido}"><span>${h}</span><b aria-hidden="true">:</b><span>${m}</span></output>
     <div class="hora-grupos">
       <div class="hg"><span>Hora</span><div class="hg-bts"><button class="st-bt" data-a="${act}" data-v="h-" aria-label="Diminuir a hora">${icon('menos')}</button><button class="st-bt" data-a="${act}" data-v="h+" aria-label="Aumentar a hora">${icon('mais')}</button></div></div>
       <div class="hg"><span>Minutos</span><div class="hg-bts"><button class="st-bt" data-a="${act}" data-v="m-" aria-label="Diminuir os minutos">${icon('menos')}</button><button class="st-bt" data-a="${act}" data-v="m+" aria-label="Aumentar os minutos">${icon('mais')}</button></div></div>
@@ -723,8 +735,10 @@ T.evento = {
       <button class="btn voz" id="f-voz" data-a="evVoz" data-help="f-voz">${icon('mic')}<span>Falar o compromisso</span></button>
       <section class="campo" id="f-tipo" data-help="f-tipo"><h2 class="campo-tit">1. O que você quer marcar?</h2>
         <div class="chips tipos">${Object.entries(TIPOS).map(([k, [n, ic]]) => `<button class="chip chip-ic ${f.tipo === k ? 'sel' : ''}" data-a="evTipo" data-v="${k}" aria-pressed="${f.tipo === k}">${icon(ic)}<span>${n}</span></button>`).join('')}</div></section>
-      <section class="campo ${rc(err, 'nome')}" id="f-nome" data-help="f-nome"><h2 class="campo-tit">2. Qual o nome?</h2>
-        <input class="entrada" data-in="evNome" aria-label="Nome do compromisso" value="${esc(f.nome)}" placeholder="${PLACE[f.tipo || 'exame']}" autocomplete="off"></section>
+      <section class="campo ${rc(err, 'nome')}" id="f-nome" data-help="f-nome"><h2 class="campo-tit">2. ${PERG_NOME[f.tipo || 'outro']}</h2>
+        <p class="dica-peq">Esse nome aparece na sua agenda e no aviso.</p>
+        <input class="entrada" data-in="evNome" aria-label="${PERG_NOME[f.tipo || 'outro']}" value="${esc(f.nome)}" placeholder="${PLACE[f.tipo || 'exame']}" autocomplete="off">
+        ${SUG_NOME[f.tipo || 'outro'].length ? `<div class="chips" id="f-sug">${SUG_NOME[f.tipo].map(s => `<button class="chip sug-chip ${f.nome === s ? 'sel' : ''}" data-a="evSug" data-v="${s}" aria-pressed="${f.nome === s}">${s}</button>`).join('')}</div>` : ''}</section>
       <section class="campo ${rc(err, 'data')}" id="f-data" data-help="f-data"><h2 class="campo-tit">3. Que dia?</h2>
         <div class="chips">${[['hoje', 'Hoje', iso(hoje0())], ['amanha', 'Amanhã', iso(somaDias(hoje0(), 1))]].map(([v, n, d]) => `<button class="chip ${f.data === d ? 'sel' : ''}" data-a="evData" data-v="${v}">${n}</button>`).join('')}</div>
         <div class="dia-passo"><button class="st-bt" data-a="evData" data-v="-1" aria-label="Dia anterior" ${!f.data || f.data <= iso(hoje0()) ? 'disabled' : ''}>${icon('voltar')}</button>
@@ -738,7 +752,12 @@ T.evento = {
   },
 };
 A.evTipo = v => { atual().p.f.tipo = v; refresh(); };
-INP.evNome = v => { atual().p.f.nome = v; };
+A.evSug = v => { atual().p.f.nome = v; refresh(); };
+// Digitar à mão desmarca a sugestão (sem refresh, para não perder o foco do campo).
+INP.evNome = v => {
+  atual().p.f.nome = v;
+  $$('.sug-chip', telaAtual()).forEach(b => { const s = b.dataset.v === v; b.classList.toggle('sel', s); b.setAttribute('aria-pressed', s); });
+};
 A.evData = v => {
   const f = atual().p.f, hj = iso(hoje0());
   if (v === 'hoje') f.data = hj;
@@ -772,8 +791,9 @@ T.eventoRev = {
       <div class="cartao rev" data-help="ev-resumo">
         ${linha(TIPOS[tipo][1], 'O quê', TIPOS[tipo][0])}${linha('lista', 'Nome', esc(f.nome))}
         ${linha('calendario', 'Dia', dataExtenso(f.data))}${linha('relogio', 'Horário', hm(f.hora))}${linha('virar', 'Repete', REC[f.rec])}</div>
-      <button class="btn ok" id="ev-confirmar" data-a="evConfirmar" data-help="ev-confirmar">${icon('check')}<span>Confirmar</span></button>
-      <button class="btn" data-a="voltar" data-help="ev-corrigir">${icon('ajustes')}<span>Corrigir alguma coisa</span></button>
+      <div class="acoes-fixas">
+        <button class="btn ok" id="ev-confirmar" data-a="evConfirmar" data-help="ev-confirmar">${icon('check')}<span>Confirmar</span></button>
+        <button class="btn" data-a="voltar" data-help="ev-corrigir">${icon('ajustes')}<span>Corrigir alguma coisa</span></button></div>
     </div>`;
   },
 };
@@ -1011,8 +1031,9 @@ T.guiadoPrev = {
     <p class="lead">Esta é a sua tela inicial com as escolhas que você fez.</p>
     <p class="teste-msg" role="status" data-help="prev-teste">${p.toque ? `${icon('check')}<span>Toque reconhecido em ${p.toque}</span>` : `<span>Teste: toque em um bloco</span>`}</p>
     ${miniInicio(p.esc, { teste: true })}
-    <button class="btn pri" data-a="aplicarGuiado" data-help="aplicar">${icon('check')}<span>Aplicar na tela inicial</span></button>
-    <button class="btn" data-a="voltar">${icon('voltar')}<span>Mudar minhas escolhas</span></button></div>`,
+    <div class="acoes-fixas">
+      <button class="btn pri" data-a="aplicarGuiado" data-help="aplicar">${icon('check')}<span>Aplicar na tela inicial</span></button>
+      <button class="btn" data-a="voltar">${icon('voltar')}<span>Mudar minhas escolhas</span></button></div></div>`,
 };
 A.testeToque = v => { atual().p.toque = v; refresh(); };
 A.aplicarGuiado = () => { const p = atual().p; aplicarVisual(p.esc, p.onb, 'guiado'); };
@@ -1037,8 +1058,8 @@ T.visualRes = {
     <dl class="prefs cartao">${PARAMS.map(([k, n, ic]) => `<div>${icon(ic)}<dt>${n}</dt><dd>${NOMES[k][S.pref[k]]}</dd></div>`).join('')}</dl>
     ${p.movidos?.length ? `<p class="dica">${icon('aviso')}<span>Com blocos maiores cabem menos aplicativos. Foram para "Outros aplicativos": ${p.movidos.join(', ')}.</span></p>` : ''}
     ${miniInicio(S.pref, { k: 0.7 })}
-    ${p.onb ? `<button class="btn pri" data-a="resOnb">${icon('seta')}<span>Continuar: escolher aplicativos</span></button>`
-      : `<button class="btn pri" data-a="resInicio">${icon('inicio')}<span>Ver tela inicial</span></button>`}</div>`,
+    <div class="acoes-fixas">${p.onb ? `<button class="btn pri" data-a="resOnb">${icon('seta')}<span>Continuar: escolher aplicativos</span></button>`
+      : `<button class="btn pri" data-a="resInicio">${icon('inicio')}<span>Ver tela inicial</span></button>`}</div></div>`,
   after(el, p, re) { if (!re) som('ok'); },
 };
 A.resOnb = () => go('triagem', novaTriagem(true), 'turnstile', { raiz: true });
@@ -1088,8 +1109,9 @@ T.individualRev = {
         <p class="mudanca">${NOMES[k][S.pref[k]]} ${icon('seta')} <strong>${NOMES[k][p.esc[k]]}</strong></p></div>
       <p class="lead">Veja como a tela inicial vai ficar:</p>
       ${miniInicio(p.esc)}
-      <button class="btn pri" data-a="aplicarInd" data-help="aplicar">${icon('check')}<span>Aplicar na tela inicial</span></button>
-      <button class="btn" data-a="voltar">${icon('voltar')}<span>Mudar o item</span></button></div>`;
+      <div class="acoes-fixas">
+        <button class="btn pri" data-a="aplicarInd" data-help="aplicar">${icon('check')}<span>Aplicar na tela inicial</span></button>
+        <button class="btn" data-a="voltar">${icon('voltar')}<span>Mudar o item</span></button></div></div>`;
   },
 };
 A.aplicarInd = () => aplicarVisual(atual().p.esc, false, 'individual');
@@ -1134,11 +1156,13 @@ T.triagem = {
         <div class="tri-ic" style="--c:${a.cor}">${icon(a.ic)}</div>
         <h2 class="tri-nome">${a.nome}</h2>
         <p class="tri-freq">Você usa cerca de <strong>${a.freq} vezes por semana</strong></p>
-        <p class="pergunta">Deseja manter este aplicativo na tela principal?</p></div>
-      <div class="tri-bts" data-help="tri-sim-nao">
-        <button class="btn ok tri-bt" data-a="triSim">${icon('check')}<span>Sim<small>Manter</small></span></button>
-        <button class="btn tri-bt" data-a="triNao">${icon('x')}<span>Não<small>Ocultar</small></span></button></div>
-      <p class="dica-peq centro">Na tela principal: ${p.prio.length} de ${lim}</p>
+        <p class="pergunta">Deseja manter este aplicativo na tela principal?</p>
+        <p class="dica-peq">Nenhum aplicativo será apagado. Os que você não mantiver ficam em “Outros aplicativos”.</p></div>
+      <div class="acoes-fixas">
+        <div class="tri-bts" data-help="tri-sim-nao">
+          <button class="btn ok tri-bt" data-a="triSim">${icon('check')}<span>Sim<small>Manter</small></span></button>
+          <button class="btn tri-bt" data-a="triNao">${icon('x')}<span>Não<small>Guardar em Outros</small></span></button></div>
+        <p class="dica-peq centro">Na tela principal: ${p.prio.length} de ${lim}</p></div>
     </div>`;
   },
   fora(ev) { if (ev.target.closest('.tri-card')) return; avisoTemp('Toque em Sim ou em Não.', ['.tri-bt']); },
@@ -1192,7 +1216,7 @@ T.triagemRev = {
       <div class="previa-org" data-help="rev-previa"><div class="grade">${prio.map(a => `<button class="tile" style="--c:${a.cor}" data-a="revAlterar" data-v="${a.id}">${icon(a.ic, 'tile-ic')}<span class="tile-lbl">${a.nome}</span></button>`).join('')}</div></div>
       <section class="cartao" data-help="rev-outros"><h2 class="cartao-tit">${icon('grade')} Outros aplicativos (${outros.length})</h2>
         <div class="chips">${outros.map(a => `<button class="chip chip-ic" data-a="revAlterar" data-v="${a.id}">${icon(a.ic)}<span>${a.nome}</span></button>`).join('')}</div></section>
-      <button class="btn pri" data-a="orgConfirmar" data-help="o-confirmar">${icon('check')}<span>Confirmar organização</span></button></div>`;
+      <div class="acoes-fixas"><button class="btn pri" data-a="orgConfirmar" data-help="o-confirmar">${icon('check')}<span>Confirmar organização</span></button></div></div>`;
   },
 };
 A.revAlterar = v => { const p = atual().p; go('triagem', { fila: [v], i: 0, prio: [...p.prio], so: true, deRev: true, onb: p.onb }); };
@@ -1241,6 +1265,9 @@ T.busca = {
           ${['Como a TSMC fabrica chips', 'TSMC: a fábrica de chips de Taiwan', 'O que são semicondutores?'].map(t => `<li class="linha-info">${icon('video')}<span class="li-txt"><strong>${t}</strong><small>vídeo</small></span></li>`).join('')}</ul></section>`
         : `<section class="res cartao"><h2 class="res-tit">${icon('globo')} Resultados do Google para “${esc(p.q)}”</h2><p class="dica-peq">Resultados simulados no protótipo.</p></section>`;
     }
+    // A pergunta reconhecida (voz ou texto) aparece inteira, e não só cortada dentro do campo.
+    const perg = p.fase ? `<div class="b-pergunta" id="b-pergunta" data-help="b-pergunta"><small>Você perguntou:</small><strong>“${esc(p.q)}”</strong></div>` : '';
+    res = perg + res;
     return cab('Informações') + `<div class="corpo">
       <p class="lead">Pergunte ou procure qualquer coisa. Eu procuro no celular e na internet.</p>
       <div class="busca-linha"><input class="entrada" id="b-campo" data-help="b-campo" data-in="buscaQ" data-enter="buscar" value="${esc(p.q || '')}" placeholder="Escreva aqui" aria-label="O que você quer procurar" autocomplete="off">
@@ -1253,11 +1280,17 @@ INP.buscaQ = v => { atual().p.q = v; };
 async function executarBusca(p) {
   p.fase = 'buscando'; p.passo = 0; p.tsmc = ehTsmc(p.q); p.apps = [];
   for (let i = 0; i < FONTES.length; i++) {
-    p.passo = i; if (!ativa(p)) return; refresh(); await espera(750);
+    p.passo = i; if (!ativa(p)) return; refresh();
+    if (i === 0) rolarPergunta(); // mostra o "Procurando em:" acontecendo
+    await espera(750);
     if (i === 0) { p.apps = appsDaBusca(p.q); if (p.apps.length) break; } // achou app: não vai à internet
   }
   p.fase = 'res';
-  if (ativa(p)) refresh('.res');
+  if (ativa(p)) { refresh('.res'); rolarPergunta(); }
+}
+// Leva a pergunta para o topo, para os resultados não ficarem abaixo da tela.
+function rolarPergunta() {
+  $('#b-pergunta', telaAtual())?.scrollIntoView({ block: 'start', behavior: RM.matches ? 'auto' : 'smooth' });
 }
 A.buscar = () => { const p = atual().p; p.q = ($('#b-campo')?.value || '').trim(); if (!p.q) { $('#b-campo')?.focus(); return; } executarBusca(p); };
 A.buscaVoz = async () => { const p = atual().p; await ouvir('O que é tê esse eme cê?'); p.q = 'O que é tê esse eme cê?'; if (ativa(p)) executarBusca(p); };
@@ -1384,9 +1417,9 @@ const EXPL = {
   'ag-lista': ['Compromissos marcados', 'Exames, consultas e outros compromissos, por data.', 'O mais próximo aparece primeiro. O que você acabou de criar tem o selo "Novo".', 'Você será avisado na véspera.'],
   'f-voz': ['Falar o compromisso', 'Marca o compromisso pela sua voz.', 'Toque e fale, por exemplo: "Exame de sangue na quinta às sete e meia". Eu preencho e mostro para você conferir.', 'Você não precisa escrever nada.'],
   'f-tipo': ['O que marcar', 'Diz se é remédio, exame, consulta ou outra coisa.', 'Toque em uma das opções.', 'Assim eu sei quando avisar: remédio na hora, exame e consulta na véspera.'],
-  'f-nome': ['Nome', 'É como o compromisso vai aparecer na agenda.', 'Toque no espaço e escreva, por exemplo "Exame de sangue".', 'Use um nome que você reconheça depois.'],
+  'f-nome': ['Nome', 'É o que você vai marcar: qual consulta, qual exame ou qual remédio.', 'Toque numa das sugestões ou escreva no espaço branco, por exemplo "Cardiologista" ou "Exame de sangue".', 'Esse nome aparece na sua agenda e no aviso.'],
   'f-data': ['Dia', 'O dia do compromisso.', 'Toque em Hoje ou Amanhã, ou use as setas para passar os dias.', 'O dia escolhido aparece escrito por extenso.'],
-  'f-hora': ['Horário', 'A hora do compromisso.', 'Use − e + de Hora e de Minutos.', 'Começa em 08:00 no primeiro toque.'],
+  'f-hora': ['Horário', 'A hora do compromisso.', 'O número da esquerda é a hora e muda com os botões de Hora. O da direita são os minutos e muda com os botões de Minutos.', 'Começa em 08:00 no primeiro toque.'],
   'f-rec': ['Repete?', 'Diz se o compromisso acontece mais de uma vez.', 'Para exame, deixe "Não repete". Para remédio diário, escolha "Todo dia".', 'Se repetir, o aviso também se repete.'],
   'f-revisar': ['Revisar', 'Mostra tudo o que você preencheu, para conferir.', 'Toque depois de preencher. Se faltar algo, eu mostro o quê.', 'Nada é salvo antes de você confirmar.'],
   'ev-resumo': ['Resumo do compromisso', 'É o que você preencheu, em letra grande.', 'Confira cada linha com calma.', 'Se estiver certo, toque em Confirmar.'],
@@ -1420,12 +1453,13 @@ const EXPL = {
   'o-triagem': ['Escolher de novo', 'Passa por todos os aplicativos, um de cada vez.', 'Para cada um, responda Sim (manter) ou Não (guardar).', 'Os mais usados aparecem primeiro.'],
   'o-especifico': ['Mudar um aplicativo', 'Muda o lugar de um aplicativo só.', 'Escolha o aplicativo e responda Sim ou Não.', 'O resto continua como está.'],
   'tri-card': ['Aplicativo da vez', 'Mostra um aplicativo e quantas vezes você usa por semana.', 'Leia e responda embaixo.', 'Os que você mais usa vêm primeiro.'],
-  'tri-sim-nao': ['Sim ou Não', 'Sim mantém o aplicativo na tela principal. Não guarda em "Outros aplicativos".', 'Toque em um dos dois botões.', 'Guardar não apaga: você ainda pode abrir pela gaveta.'],
+  'tri-sim-nao': ['Sim ou Não', 'Sim mantém o aplicativo na tela principal. Não guarda em "Outros aplicativos".', 'Toque em Sim (Manter) ou em Não (Guardar em Outros).', 'Nenhum aplicativo é apagado: os guardados continuam abrindo pela gaveta "Outros aplicativos".'],
   'rev-previa': ['Prévia', 'É como vai ficar a sua tela inicial.', 'Toque em um aplicativo para mudar a escolha dele.', 'Nada muda antes de você confirmar.'],
   'rev-outros': ['Outros aplicativos', 'São os que vão ficar guardados.', 'Toque em um para trazer para a tela principal.', 'Eles continuam no celular.'],
   'o-confirmar': ['Confirmar organização', 'Fixa os blocos na tela inicial.', 'Toque uma vez.', 'Os blocos ficam presos no lugar.'],
   'b-campo': ['Campo de busca', 'É onde você escreve o que quer procurar.', 'Toque, escreva e depois toque em Procurar.', 'Pode ser o nome de um aplicativo, de uma pessoa ou uma pergunta.'],
   'b-voz': ['Microfone', 'Serve para perguntar falando.', 'Toque e fale normalmente. Eu escrevo o que você disse e procuro.', 'Não precisa digitar nada.'],
+  'b-pergunta': ['Sua pergunta', 'É o que eu entendi da sua fala ou do que você escreveu.', 'Confira se está certo. Se não estiver, toque em "Toque e fale" de novo ou escreva no espaço branco.', 'Os resultados abaixo são para esta pergunta.'],
   'b-fontes': ['Onde eu procuro', 'Mostra onde estou procurando.', 'Primeiro nos aplicativos do celular. Se nenhum tiver esse nome, procuro nos seus contatos, depois no Google e por último no YouTube.', 'Assim você recebe respostas de dentro e de fora do celular.'],
   'wa-busca': ['Lupa', 'Serve para procurar uma conversa.', 'Toque na lupa e escreva o nome da pessoa.', 'A lista mostra só as conversas com esse nome.'],
   'wa-conversa': ['Conversa', 'Cada linha é uma conversa com uma pessoa ou grupo.', 'Toque no nome para abrir e ler as mensagens.', 'A última mensagem aparece embaixo do nome.'],
@@ -1462,7 +1496,7 @@ const GUIAS = [
   { id: 'f-evento', titulo: 'Adicionar remédio, exame ou consulta', tela: () => ['evento', novoEvento()], passos: [
     ['#f-voz', 'Se preferir não escrever, toque aqui e fale o que quer marcar, por exemplo: "Exame de sangue na quinta às sete e meia". Eu preencho tudo e mostro para você conferir.'],
     ['#f-tipo', 'Ou preencha com calma. Primeiro, escolha o que você quer marcar: remédio, exame, consulta ou outro.'],
-    ['#f-nome', 'Depois escreva um nome para lembrar, por exemplo "Exame de sangue". Toque no espaço branco para o teclado aparecer.'],
+    ['#f-nome', 'Depois diga qual é: qual consulta, qual exame ou qual remédio. Toque numa das sugestões ou toque no espaço branco para escrever. Esse nome aparece na sua agenda e no aviso.'],
     ['#f-data', 'Escolha o dia. Toque em "Hoje" ou "Amanhã", ou use as setas para passar os dias até chegar no dia certo.'],
     ['#f-hora', 'Escolha o horário com os botões − e +. Os de "Hora" mudam a hora; os de "Minutos" mudam os minutos.'],
     ['#f-rec', 'Diga se repete. Para um exame, deixe "Não repete". Para um remédio de todo dia, escolha "Todo dia".'],
