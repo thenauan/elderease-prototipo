@@ -1,29 +1,31 @@
-# ElderEase: launcher Android para idosos
+> 🇧🇷 **Português:** [Leia este README em Português](README.pt-BR.md)
 
-> **Este repositório contém apenas um protótipo.** Ele roda no navegador e simula um celular Android. Não é um aplicativo instalável, não acessa o celular de verdade e não guarda nenhum dado: recarregar a página recomeça tudo do início.
+# ElderEase: Android Launcher for Older Adults
 
-**Acesse o protótipo:** https://thenauan.github.io/elderease-prototipo/
+> **This repository contains a prototype only.** It runs in the browser and simulates an Android phone. It is not an installable app, does not access a real device, and does not persist any data: reloading the page resets everything from scratch.
 
-## O que é o ElderEase
+**Try the prototype:** https://thenauan.github.io/elderease-prototipo/
 
-O ElderEase é um *launcher* para Android, ou seja, a tela inicial do celular e o ponto de partida para usar o resto do aparelho. Ele foi pensado para **pessoas da terceira idade que têm dificuldade com smartphones**. A ideia é transmitir paciência, clareza e segurança, escondendo a complexidade do sistema.
+## What is ElderEase
 
-O app reúne quatro recursos:
+ElderEase is an Android *launcher* — the phone's home screen and starting point for using the rest of the device. It was designed for **older adults who struggle with smartphones**. The goal is to convey patience, clarity, and confidence while hiding system complexity.
 
-- **Organização dos aplicativos:** um assistente pergunta, app por app, "Deseja manter este aplicativo na tela principal? Sim / Não". Os apps mais usados ficam em blocos grandes e fixos, e os demais vão para uma área separada.
-- **Ajuste da tela:** a pessoa compara amostras lado a lado e escolhe o tamanho dos ícones, o contraste (como letras amarelas em fundo preto) e o tamanho da letra.
-- **Ajuda contextual:** um botão de ajuda sempre visível explica qualquer elemento da tela em linguagem simples e mostra guias passo a passo.
-- **Tarefas facilitadas:** formas simples de criar alarmes, marcar remédios, exames e consultas na agenda e liberar espaço na memória do celular.
+The app brings together four core features:
 
-## Sobre o trabalho
+- **App organization:** a guided assistant asks, app by app, "Do you want to keep this app on the home screen? Yes / No". Frequently used apps stay in large, fixed tiles, while the rest move to a separate area.
+- **Display customization:** users compare side-by-side previews to pick icon sizes, contrast themes (such as yellow text on a black background), and font sizes.
+- **Contextual help:** an always-visible help button explains any on-screen element in plain language and provides step-by-step guides.
+- **Simplified everyday tasks:** straightforward flows for setting alarms, scheduling medications, exams, and appointments on the calendar, and freeing up phone storage.
 
-Trabalho Prático da disciplina **Introdução à Interação Humano-Computador**, do Departamento de Ciência da Computação da UFMG, em 2026. Ele foi feito em três partes:
+## About the Project
 
-1. **Proposta:** metamensagem, quatro personas (Sônia, Roberto, Carlos e João) e um cenário de uso para cada uma.
-2. **Modelagem:** diagramas de tarefas (CTT) e de interação (MoLIC) para cada objetivo do sistema.
-3. **Protótipo:** este repositório, construído a partir dos modelos e avaliado em sala pelo método do Percurso Cognitivo.
+Practical Assignment for the **Introduction to Human-Computer Interaction** course in the Department of Computer Science at UFMG, in 2026. It was developed in three stages:
 
-### Equipe
+1. **Proposal:** meta-message, four personas (Sônia, Roberto, Carlos, and João), and a usage scenario for each.
+2. **Modeling:** task diagrams (CTT) and interaction diagrams (MoLIC) for every system goal.
+3. **Prototype:** this repository, built from those models and evaluated in class using the Cognitive Walkthrough method.
+
+### Team
 
 - Giovanny Lucas de Freitas
 - Júlia Natalie Gonçalves Bento
